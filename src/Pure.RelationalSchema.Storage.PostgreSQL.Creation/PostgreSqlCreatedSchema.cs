@@ -19,7 +19,7 @@ public sealed record PostgreSqlCreatedSchema : ISchema
         _schema = schema;
         _created = new Lazy<IBool>(() =>
         {
-            IDbCommand command = connection.CreateCommand();
+            using IDbCommand command = connection.CreateCommand();
             IString schemaCreationScript = new SchemaCreationStatement(_schema);
             command.CommandText = schemaCreationScript.TextValue;
             _ = command.ExecuteNonQuery();
