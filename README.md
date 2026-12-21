@@ -21,6 +21,8 @@ This package covers DDL only. Reading and writing rows is handled by the related
 
 All SQL statement builders are internal.
 
+`PostgreSqlCreatedSchema` has no value semantics: `Equals`, `GetHashCode` and `ToString` throw `NotSupportedException`, as in Pure.Primitives. None of them runs the DDL, and the debugger does not show the properties `Name`, `Tables` and `ForeignKeys`, so logging or inspecting an instance never creates the schema.
+
 ## Usage
 
 ```csharp
@@ -43,21 +45,42 @@ IEnumerable<ITable> tables = created.Tables;
 
 Foreign keys must stay within the schema: both the referencing and the referenced table must be among the schema's tables. A foreign key to or from a table of another schema is rejected with an `ArgumentException` on first access, before any SQL is executed.
 
+## Column types
+
+| Column type | PostgreSQL type |
+|-------------|-----------------|
+| `IntColumnType`, `UShortColumnType` | `integer` |
+| `LongColumnType`, `UIntColumnType` | `bigint` |
+| `ULongColumnType` | `numeric` |
+| `BoolColumnType` | `boolean` |
+| `StringColumnType` | `text` |
+| `DateColumnType` | `date` |
+| `DateTimeColumnType` | `timestamp` (without time zone) |
+| `TimeColumnType` | `time` (without time zone) |
+| `DoubleColumnType` | `double precision` |
+| `FloatColumnType` | `real` |
+| `UuidColumnType` | `uuid` |
+| `DeterminedHashColumnType` | `bytea` |
+
+Every column is `NOT NULL`. A `DateTimeColumnType` column holds UTC values: `IDateTime` is a UTC instant, so the column stores the UTC date and time without a time zone.
+
 ## Naming convention
 
 Schema, table and column identifiers in PostgreSQL are not the model names. Each one is the first 63 hexadecimal characters of the corresponding hash from `Pure.RelationalSchema.HashCodes` (`SchemaHash`, `TableHash`, `ColumnHash`), which avoids PostgreSQL's identifier length limit and character restrictions.
+
+An index is named `<first 31 hex characters of TableHash>.<first 31 hex characters of IndexHash>`, and a foreign key constraint by the first 63 hex characters of its `ForeignKeyHash`. Both hashes depend on the column order, so indexes on `(a, b)` and `(b, a)` are two indexes. Two indexes with the same columns in the same order and the same uniqueness have the same name and are created once.
 
 The Querying and Insertion packages rely on this convention to address the objects created here, so it is part of the contract between the packages.
 
 ## Dependencies
 
-- [`Pure.RelationalSchema`](https://github.com/kudima03/Pure.RelationalSchema/tree/2.0.3) — core relational model abstractions: `ISchema`, `ITable`, `IForeignKey` and related types
-- [`Pure.RelationalSchema.HashCodes`](https://github.com/kudima03/Pure.RelationalSchema.HashCodes/tree/3.3.0) — hash codes used to derive PostgreSQL object names
-- [`Pure.Primitives.Abstractions`](https://github.com/kudima03/Pure.Primitives.Abstractions/tree/4.3.0) — base interfaces for primitive types (`IString`, `IBool`, etc.)
-- [`Pure.Primitives`](https://github.com/kudima03/Pure.Primitives/tree/3.6.5) — concrete primitive type implementations
-- [`Pure.Primitives.String.Operations`](https://github.com/kudima03/Pure.Primitives.String.Operations/tree/1.5.1) — string composition utilities used to build SQL statements
-- [`Pure.Primitives.Choices`](https://github.com/kudima03/Pure.Primitives.Choices/tree/1.2.2) — choice types
-- [`Pure.Primitives.Switches`](https://github.com/kudima03/Pure.Primitives.Switches/tree/1.1.3) — switch / pattern matching utilities
+- [`Pure.RelationalSchema`](https://github.com/kudima03/Pure.RelationalSchema/tree/3.0.0) — core relational model abstractions: `ISchema`, `ITable`, `IForeignKey` and related types
+- [`Pure.RelationalSchema.HashCodes`](https://github.com/kudima03/Pure.RelationalSchema.HashCodes/tree/4.0.0) — hash codes used to derive PostgreSQL object names
+- [`Pure.Primitives.Abstractions`](https://github.com/kudima03/Pure.Primitives.Abstractions/tree/4.4.0) — base interfaces for primitive types (`IString`, `IBool`, etc.)
+- [`Pure.Primitives`](https://github.com/kudima03/Pure.Primitives/tree/4.1.0) — concrete primitive type implementations
+- [`Pure.Primitives.String.Operations`](https://github.com/kudima03/Pure.Primitives.String.Operations/tree/2.0.0) — string composition utilities used to build SQL statements
+- [`Pure.Primitives.Choices`](https://github.com/kudima03/Pure.Primitives.Choices/tree/2.0.0) — choice types
+- [`Pure.Primitives.Switches`](https://github.com/kudima03/Pure.Primitives.Switches/tree/3.0.0) — switch / pattern matching utilities
 
 ## Target Frameworks
 

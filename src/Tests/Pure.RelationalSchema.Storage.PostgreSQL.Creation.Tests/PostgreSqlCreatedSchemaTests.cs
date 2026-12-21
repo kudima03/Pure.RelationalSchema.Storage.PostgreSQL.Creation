@@ -1,14 +1,12 @@
-using System.Data;
 using Pure.Primitives.Bool;
 using Pure.Primitives.Number;
 using Pure.Primitives.Random.String;
-using Pure.Primitives.String.Operations;
 using Pure.RelationalSchema.Abstractions.Column;
 using Pure.RelationalSchema.Abstractions.ForeignKey;
 using Pure.RelationalSchema.Abstractions.Schema;
 using Pure.RelationalSchema.Abstractions.Table;
 using Pure.RelationalSchema.ColumnType;
-using Pure.RelationalSchema.HashCodes;
+using Pure.RelationalSchema.Storage.PostgreSQL.Creation.Tests.Catalog;
 using String = Pure.Primitives.String.String;
 
 namespace Pure.RelationalSchema.Storage.PostgreSQL.Creation.Tests;
@@ -21,17 +19,20 @@ using Table = Table.Table;
 
 public sealed record PostgreSqlCreatedSchemaTests : IClassFixture<DatabaseFixture>
 {
+    private readonly PostgreSqlCatalog _catalog;
+
     private readonly DatabaseFixture _fixture;
 
     public PostgreSqlCreatedSchemaTests(DatabaseFixture fixture)
     {
         _fixture = fixture;
+        _catalog = new PostgreSqlCatalog(fixture.Connection);
     }
 
     [Fact]
     public void CreateSchema()
     {
-        IReadOnlyCollection<IColumn> columns1 =
+        IReadOnlyList<IColumn> columns1 =
         [
             new Column(new RandomString(new UShort(20)), new DateColumnType()),
             new Column(new RandomString(new UShort(20)), new LongColumnType()),
@@ -39,7 +40,7 @@ public sealed record PostgreSqlCreatedSchemaTests : IClassFixture<DatabaseFixtur
             new Column(new RandomString(new UShort(20)), new ULongColumnType()),
         ];
 
-        IReadOnlyCollection<IColumn> columns2 =
+        IReadOnlyList<IColumn> columns2 =
         [
             new Column(new RandomString(new UShort(20)), new DateColumnType()),
             new Column(new RandomString(new UShort(20)), new LongColumnType()),
@@ -87,7 +88,35 @@ public sealed record PostgreSqlCreatedSchemaTests : IClassFixture<DatabaseFixtur
             [foreignKey1, foreignKey2]
         );
 
-        Assert.NotEmpty(new PostgreSqlCreatedSchema(schema, _fixture.Connection).Name);
+        _ = new PostgreSqlCreatedSchema(schema, _fixture.Connection).Name;
+
+        Assert.True(_catalog.SchemaExists(schema));
+        Assert.Equal(ExpectedTables(table1, table2), _catalog.Tables(schema));
+        Assert.Equal(
+            [
+                PostgreSqlCatalog.ColumnLine(columns1[0], "date"),
+                PostgreSqlCatalog.ColumnLine(columns1[1], "bigint"),
+                PostgreSqlCatalog.ColumnLine(columns1[2], "text"),
+                PostgreSqlCatalog.ColumnLine(columns1[3], "numeric"),
+            ],
+            _catalog.Columns(schema, table1)
+        );
+        Assert.Equal(
+            [
+                PostgreSqlCatalog.ColumnLine(columns2[0], "date"),
+                PostgreSqlCatalog.ColumnLine(columns2[1], "bigint"),
+                PostgreSqlCatalog.ColumnLine(columns2[2], "time without time zone"),
+                PostgreSqlCatalog.ColumnLine(columns2[3], "integer"),
+            ],
+            _catalog.Columns(schema, table2)
+        );
+        Assert.Equal(3, _catalog.Indexes(schema, table1).Count);
+        Assert.Equal(ExpectedIndexes(table1), _catalog.Indexes(schema, table1));
+        Assert.Equal(ExpectedIndexes(table2), _catalog.Indexes(schema, table2));
+        Assert.Equal(
+            ExpectedForeignKeys(foreignKey1, foreignKey2),
+            _catalog.ForeignKeys(schema)
+        );
     }
 
     [Fact]
@@ -103,13 +132,20 @@ public sealed record PostgreSqlCreatedSchemaTests : IClassFixture<DatabaseFixtur
             []
         );
 
-        Assert.NotEmpty(new PostgreSqlCreatedSchema(schema, _fixture.Connection).Name);
+        _ = new PostgreSqlCreatedSchema(schema, _fixture.Connection).Name;
+
+        Assert.True(_catalog.SchemaExists(schema));
+        Assert.Equal(ExpectedTables(table1, table2), _catalog.Tables(schema));
+        Assert.Empty(_catalog.Columns(schema, table1));
+        Assert.Empty(_catalog.Columns(schema, table2));
+        Assert.Empty(_catalog.Indexes(schema, table1));
+        Assert.Empty(_catalog.Indexes(schema, table2));
     }
 
     [Fact]
     public void CreateSchemaWithNoIndexes()
     {
-        IReadOnlyCollection<IColumn> columns1 =
+        IReadOnlyList<IColumn> columns1 =
         [
             new Column(new RandomString(new UShort(20)), new DateColumnType()),
             new Column(new RandomString(new UShort(20)), new LongColumnType()),
@@ -117,7 +153,7 @@ public sealed record PostgreSqlCreatedSchemaTests : IClassFixture<DatabaseFixtur
             new Column(new RandomString(new UShort(20)), new ULongColumnType()),
         ];
 
-        IReadOnlyCollection<IColumn> columns2 =
+        IReadOnlyList<IColumn> columns2 =
         [
             new Column(new RandomString(new UShort(20)), new DateColumnType()),
             new Column(new RandomString(new UShort(20)), new LongColumnType()),
@@ -135,7 +171,15 @@ public sealed record PostgreSqlCreatedSchemaTests : IClassFixture<DatabaseFixtur
             []
         );
 
-        Assert.NotEmpty(new PostgreSqlCreatedSchema(schema, _fixture.Connection).Name);
+        _ = new PostgreSqlCreatedSchema(schema, _fixture.Connection).Name;
+
+        Assert.True(_catalog.SchemaExists(schema));
+        Assert.Equal(ExpectedTables(table1, table2), _catalog.Tables(schema));
+        Assert.Equal(4, _catalog.Columns(schema, table1).Count);
+        Assert.Equal(4, _catalog.Columns(schema, table2).Count);
+        Assert.Empty(_catalog.Indexes(schema, table1));
+        Assert.Empty(_catalog.Indexes(schema, table2));
+        Assert.Empty(_catalog.ForeignKeys(schema));
     }
 
     [Fact]
@@ -143,13 +187,17 @@ public sealed record PostgreSqlCreatedSchemaTests : IClassFixture<DatabaseFixtur
     {
         ISchema schema = new Schema(new RandomString(new UShort(20)), [], []);
 
-        Assert.NotEmpty(new PostgreSqlCreatedSchema(schema, _fixture.Connection).Name);
+        _ = new PostgreSqlCreatedSchema(schema, _fixture.Connection).Name;
+
+        Assert.True(_catalog.SchemaExists(schema));
+        Assert.Empty(_catalog.Tables(schema));
+        Assert.Empty(_catalog.ForeignKeys(schema));
     }
 
     [Fact]
     public void CreateSchemaWithNoForeignKeys()
     {
-        IReadOnlyCollection<IColumn> columns1 =
+        IReadOnlyList<IColumn> columns1 =
         [
             new Column(new RandomString(new UShort(20)), new DateColumnType()),
             new Column(new RandomString(new UShort(20)), new LongColumnType()),
@@ -157,7 +205,7 @@ public sealed record PostgreSqlCreatedSchemaTests : IClassFixture<DatabaseFixtur
             new Column(new RandomString(new UShort(20)), new ULongColumnType()),
         ];
 
-        IReadOnlyCollection<IColumn> columns2 =
+        IReadOnlyList<IColumn> columns2 =
         [
             new Column(new RandomString(new UShort(20)), new DateColumnType()),
             new Column(new RandomString(new UShort(20)), new LongColumnType()),
@@ -191,13 +239,19 @@ public sealed record PostgreSqlCreatedSchemaTests : IClassFixture<DatabaseFixtur
             []
         );
 
-        Assert.NotEmpty(new PostgreSqlCreatedSchema(schema, _fixture.Connection).Name);
+        _ = new PostgreSqlCreatedSchema(schema, _fixture.Connection).Name;
+
+        Assert.True(_catalog.SchemaExists(schema));
+        Assert.Equal(ExpectedTables(table1, table2), _catalog.Tables(schema));
+        Assert.Equal(ExpectedIndexes(table1), _catalog.Indexes(schema, table1));
+        Assert.Equal(ExpectedIndexes(table2), _catalog.Indexes(schema, table2));
+        Assert.Empty(_catalog.ForeignKeys(schema));
     }
 
     [Fact]
     public void CreateSchemaWithCompositeForeignKeys()
     {
-        IReadOnlyCollection<IColumn> columns1 =
+        IReadOnlyList<IColumn> columns1 =
         [
             new Column(new RandomString(new UShort(20)), new DateColumnType()),
             new Column(new RandomString(new UShort(20)), new LongColumnType()),
@@ -205,7 +259,7 @@ public sealed record PostgreSqlCreatedSchemaTests : IClassFixture<DatabaseFixtur
             new Column(new RandomString(new UShort(20)), new ULongColumnType()),
         ];
 
-        IReadOnlyCollection<IColumn> columns2 =
+        IReadOnlyList<IColumn> columns2 =
         [
             new Column(new RandomString(new UShort(20)), new DateColumnType()),
             new Column(new RandomString(new UShort(20)), new LongColumnType()),
@@ -251,13 +305,21 @@ public sealed record PostgreSqlCreatedSchemaTests : IClassFixture<DatabaseFixtur
             [foreignKey1, foreignKey2]
         );
 
-        Assert.NotEmpty(new PostgreSqlCreatedSchema(schema, _fixture.Connection).Name);
+        _ = new PostgreSqlCreatedSchema(schema, _fixture.Connection).Name;
+
+        Assert.True(_catalog.SchemaExists(schema));
+        Assert.Equal(ExpectedIndexes(table1), _catalog.Indexes(schema, table1));
+        Assert.Equal(ExpectedIndexes(table2), _catalog.Indexes(schema, table2));
+        Assert.Equal(
+            ExpectedForeignKeys(foreignKey1, foreignKey2),
+            _catalog.ForeignKeys(schema)
+        );
     }
 
     [Fact]
     public void CreateSchemaOnExisting()
     {
-        IReadOnlyCollection<IColumn> columns1 =
+        IReadOnlyList<IColumn> columns1 =
         [
             new Column(new RandomString(new UShort(20)), new DateColumnType()),
             new Column(new RandomString(new UShort(20)), new LongColumnType()),
@@ -265,7 +327,7 @@ public sealed record PostgreSqlCreatedSchemaTests : IClassFixture<DatabaseFixtur
             new Column(new RandomString(new UShort(20)), new ULongColumnType()),
         ];
 
-        IReadOnlyCollection<IColumn> columns2 =
+        IReadOnlyList<IColumn> columns2 =
         [
             new Column(new RandomString(new UShort(20)), new DateColumnType()),
             new Column(new RandomString(new UShort(20)), new LongColumnType()),
@@ -313,11 +375,75 @@ public sealed record PostgreSqlCreatedSchemaTests : IClassFixture<DatabaseFixtur
             [foreignKey1, foreignKey2]
         );
 
-        Assert.NotEmpty(
-            new PostgreSqlCreatedSchema(
-                new PostgreSqlCreatedSchema(schema, _fixture.Connection),
-                _fixture.Connection
-            ).Name
+        _ = new PostgreSqlCreatedSchema(schema, _fixture.Connection).Name;
+
+        IReadOnlyList<string> created = CatalogState(schema);
+
+        _ = new PostgreSqlCreatedSchema(
+            new PostgreSqlCreatedSchema(schema, _fixture.Connection),
+            _fixture.Connection
+        ).Name;
+
+        Assert.Equal(created, CatalogState(schema));
+        Assert.Equal(ExpectedTables(table1, table2), _catalog.Tables(schema));
+        Assert.Equal(4, _catalog.Columns(schema, table1).Count);
+        Assert.Equal(4, _catalog.Columns(schema, table2).Count);
+        Assert.Equal(ExpectedIndexes(table1), _catalog.Indexes(schema, table1));
+        Assert.Equal(ExpectedIndexes(table2), _catalog.Indexes(schema, table2));
+        Assert.Equal(
+            ExpectedForeignKeys(foreignKey1, foreignKey2),
+            _catalog.ForeignKeys(schema)
+        );
+    }
+
+    [Fact]
+    public void CreatesColumnsOfEveryType()
+    {
+        IReadOnlyList<IColumn> columns =
+        [
+            new Column(new RandomString(new UShort(20)), new IntColumnType()),
+            new Column(new RandomString(new UShort(20)), new BoolColumnType()),
+            new Column(new RandomString(new UShort(20)), new LongColumnType()),
+            new Column(new RandomString(new UShort(20)), new UShortColumnType()),
+            new Column(new RandomString(new UShort(20)), new UIntColumnType()),
+            new Column(new RandomString(new UShort(20)), new ULongColumnType()),
+            new Column(new RandomString(new UShort(20)), new StringColumnType()),
+            new Column(new RandomString(new UShort(20)), new DateColumnType()),
+            new Column(new RandomString(new UShort(20)), new DateTimeColumnType()),
+            new Column(new RandomString(new UShort(20)), new TimeColumnType()),
+            new Column(new RandomString(new UShort(20)), new DeterminedHashColumnType()),
+            new Column(new RandomString(new UShort(20)), new DoubleColumnType()),
+            new Column(new RandomString(new UShort(20)), new FloatColumnType()),
+            new Column(new RandomString(new UShort(20)), new UuidColumnType()),
+        ];
+        ITable table = new Table(new RandomString(new UShort(20)), columns, []);
+        ISchema schema = new Schema(new RandomString(new UShort(20)), [table], []);
+
+        IReadOnlyList<string> types =
+        [
+            "integer",
+            "boolean",
+            "bigint",
+            "integer",
+            "bigint",
+            "numeric",
+            "text",
+            "date",
+            "timestamp without time zone",
+            "time without time zone",
+            "bytea",
+            "double precision",
+            "real",
+            "uuid",
+        ];
+
+        _ = new PostgreSqlCreatedSchema(schema, _fixture.Connection).Name;
+
+        Assert.Equal(
+            types.Zip(columns, (type, column) =>
+                PostgreSqlCatalog.ColumnLine(column, type)
+            ),
+            _catalog.Columns(schema, table)
         );
     }
 
@@ -342,7 +468,7 @@ public sealed record PostgreSqlCreatedSchemaTests : IClassFixture<DatabaseFixtur
         _ = Assert.Throws<ArgumentException>(() =>
             new PostgreSqlCreatedSchema(schema, _fixture.Connection).Name
         );
-        Assert.False(Exists(schema));
+        Assert.False(_catalog.SchemaExists(schema));
     }
 
     [Fact]
@@ -366,32 +492,52 @@ public sealed record PostgreSqlCreatedSchemaTests : IClassFixture<DatabaseFixtur
         _ = Assert.Throws<ArgumentException>(() =>
             new PostgreSqlCreatedSchema(schema, _fixture.Connection).Name
         );
-        Assert.False(Exists(schema));
+        Assert.False(_catalog.SchemaExists(schema));
     }
 
-    private bool Exists(ISchema schema)
+    private static IEnumerable<string> ExpectedTables(params ITable[] tables)
     {
-        IDbCommand command = _fixture.Connection.CreateCommand();
-        command.CommandText = $"""
-            SELECT EXISTS (
-                SELECT 1
-                FROM information_schema.schemata
-                WHERE schema_name = '{new HexString(
-                    new SchemaHash(schema)
-                ).TextValue[..63]}'
-            )
-            """;
-        return (bool)command.ExecuteScalar()!;
+        return tables
+            .Select(PostgreSqlCatalog.PhysicalName)
+            .Order(StringComparer.Ordinal);
+    }
+
+    private static IEnumerable<string> ExpectedIndexes(ITable table)
+    {
+        return table
+            .Indexes.Select(PostgreSqlCatalog.IndexLine)
+            .Order(StringComparer.Ordinal);
+    }
+
+    private static IEnumerable<string> ExpectedForeignKeys(
+        params IForeignKey[] foreignKeys
+    )
+    {
+        return foreignKeys
+            .Select(PostgreSqlCatalog.ForeignKeyLine)
+            .Order(StringComparer.Ordinal);
+    }
+
+    private IReadOnlyList<string> CatalogState(ISchema schema)
+    {
+        return
+        [
+            .. _catalog.Tables(schema),
+            .. schema.Tables.SelectMany(table =>
+                _catalog.Columns(schema, table).Concat(_catalog.Indexes(schema, table))
+            ),
+            .. _catalog.ForeignKeys(schema),
+        ];
     }
 
     private static (ITable, ITable) TablePair()
     {
-        IReadOnlyCollection<IColumn> columns1 =
+        IReadOnlyList<IColumn> columns1 =
         [
             new Column(new RandomString(new UShort(20)), new LongColumnType()),
         ];
 
-        IReadOnlyCollection<IColumn> columns2 =
+        IReadOnlyList<IColumn> columns2 =
         [
             new Column(new RandomString(new UShort(20)), new LongColumnType()),
         ];
