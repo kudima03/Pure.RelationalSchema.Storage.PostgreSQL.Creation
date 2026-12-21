@@ -53,8 +53,8 @@ public sealed record PostgreSqlCreatedSchemaIndexTests : IClassFixture<DatabaseF
         Assert.Equal(
             new[]
             {
-                $"non-unique:{PostgreSqlCatalog.PhysicalName(tenant)},{PostgreSqlCatalog.PhysicalName(created)}",
-                $"non-unique:{PostgreSqlCatalog.PhysicalName(created)},{PostgreSqlCatalog.PhysicalName(tenant)}",
+                Line("non-unique", tenant, created),
+                Line("non-unique", created, tenant),
             }.Order(StringComparer.Ordinal),
             _catalog.Indexes(schema, table)
         );
@@ -93,13 +93,7 @@ public sealed record PostgreSqlCreatedSchemaIndexTests : IClassFixture<DatabaseF
         Assert.Equal(
             orders
                 .Select(order =>
-                    "non-unique:"
-                    + string.Join(
-                        ",",
-                        order.Select(position =>
-                            PostgreSqlCatalog.PhysicalName(columns[position])
-                        )
-                    )
+                    Line("non-unique", [.. order.Select(position => columns[position])])
                 )
                 .Order(StringComparer.Ordinal),
             _catalog.Indexes(schema, table)
@@ -123,10 +117,7 @@ public sealed record PostgreSqlCreatedSchemaIndexTests : IClassFixture<DatabaseF
         _ = new PostgreSqlCreatedSchema(schema, _fixture.Connection).Name;
 
         Assert.Equal(
-            [
-                $"non-unique:{PostgreSqlCatalog.PhysicalName(column)}",
-                $"unique:{PostgreSqlCatalog.PhysicalName(column)}",
-            ],
+            [Line("non-unique", column), Line("unique", column)],
             _catalog.Indexes(schema, table)
         );
     }
@@ -151,11 +142,13 @@ public sealed record PostgreSqlCreatedSchemaIndexTests : IClassFixture<DatabaseF
 
         _ = new PostgreSqlCreatedSchema(schema, _fixture.Connection).Name;
 
-        Assert.Equal(
-            [
-                $"unique:{PostgreSqlCatalog.PhysicalName(first)},{PostgreSqlCatalog.PhysicalName(second)}",
-            ],
-            _catalog.Indexes(schema, table)
-        );
+        Assert.Equal([Line("unique", first, second)], _catalog.Indexes(schema, table));
+    }
+
+    private static string Line(string uniqueness, params IColumn[] columns)
+    {
+        return uniqueness
+            + ":"
+            + string.Join(",", columns.Select(PostgreSqlCatalog.PhysicalName));
     }
 }
