@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** updated `Pure.RelationalSchema.HashCodes` to 4.0.0, which uses `Pure.HashCodes` 3.0.0. Every hash value changes, so the PostgreSQL name of every schema, table, column, index and foreign key changes as well: objects created by an earlier version are not found under the new names. Persisted hashes must be recomputed; existing databases are renamed by the one-time rename of Pure.RelationalSchema.Storage.PostgreSQL.Migration (kudima03/Pure.RelationalSchema.Storage.PostgreSQL.Migration#31).
+- **Breaking:** `PostgreSqlCreatedSchema.Equals` now throws `NotSupportedException`, and so do `GetHashCode` and `ToString`, as in Pure.Primitives. Before, `Equals` returned `true` for the same instance and `false` for `null`, `GetHashCode` threw only through a field, and `ToString` ran the DDL. This also affects `==` and `!=` between two different instances and APIs that call `Equals` internally, such as `List<T>.Contains`.
+- Bump `Pure.Primitives` from 3.8.0 to 4.1.0.
+- Bump `Pure.Primitives.Choices` from 1.4.0 to 2.0.0.
+- Bump `Pure.Primitives.String.Operations` from 1.8.0 to 2.0.0.
+- Bump `Pure.Primitives.Switches` from 2.0.0 to 3.0.0.
+- Bump `Pure.RelationalSchema` from 2.2.0 to 3.0.0.
+- Bump `Pure.RelationalSchema.HashCodes` from 3.4.0 to 4.0.0.
+
+### Fixed
+
+- Two indexes over the same columns in a different order are both created (#33). Before, they got the same name, and `CREATE INDEX IF NOT EXISTS` silently skipped the second one.
+- Calling `ToString` on a `PostgreSqlCreatedSchema`, or inspecting one in the debugger, no longer creates the schema.
+
 ## [0.1.0-preview.1.0.0] - 2026-11-11
 
 ### Added
